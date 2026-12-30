@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HEIMDALL Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font: 16px system-ui, sans-serif; background: #f2f5f9;
+      color: #17243b; margin: 0; }
+    header { background: #182b49; color: white; padding: 18px 24px; }
+    header strong { display: block; font-size: 20px; margin-bottom: 12px; }
+    nav { display: flex; gap: 18px; flex-wrap: wrap; }
+    nav a { color: #e4edff; }
+    main { max-width: 820px; margin: 28px auto; padding: 0 20px; }
+    section { background: white; border: 1px solid #dce4ef;
+      border-radius: 12px; padding: 24px; }
+    input, button { font: inherit; padding: 10px; border-radius: 6px;
+      margin: 6px 0; }
+    input { border: 1px solid #95a5bb; }
+    button, .primary { background: #245db0; color: white;
+      border: 1px solid #245db0; cursor: pointer; }
+    .primary { display: inline-block; padding: 10px; border-radius: 6px; }
+    :focus-visible { outline: 3px solid #ffb347; outline-offset: 3px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { padding: 12px; border-bottom: 1px solid #e0e5ec; text-align: left; }
+    form { margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>HEIMDALL Demo</strong>
+    <nav aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/users">Users</a>
+      <a href="/settings">Settings</a>
+    </nav>
+  </header>
+  <main>
+    <section id="home" hidden>
+      <h1>Home</h1>
+      <p>Welcome to HEIMDALL Demo.</p>
+      <a class="primary" href="/users">Manage users</a>
+    </section>
+
+    <section id="users" hidden>
+      <h1>Users</h1>
+      <form id="add-form">
+        <label for="name">Name</label>
+        <input id="name" autocomplete="off">
+        <button type="submit">Add user</button>
+      </form>
+      <p id="message" role="status"></p>
+
+      <form id="search-form">
+        <label for="search">Search users</label>
+        <input id="search" autocomplete="off">
+        <button type="submit">Search</button>
+        <button type="button" id="clear">Clear search</button>
+      </form>
+      <p id="empty" hidden>No users found</p>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section id="settings" hidden>
+      <h1>Settings</h1>
+      <p>Server status: <span id="health">Loading</span></p>
+      <button id="refresh-status">Refresh status</button>
+    </section>
+  </main>
+  <script>
+    const page = location.pathname === "/users" ? "users"
+      : location.pathname === "/settings" ? "settings" : "home";
+    document.getElementById(page).hidden = false;
+
+    const message = document.getElementById("message");
+    const search = document.getElementById("search");
+
+    async function loadUsers() {
+      try {
+        const response = await fetch("/api/users?q=" + encodeURIComponent(search.value));
+        if (!response.ok) throw new Error("Request failed");
+        const data = await response.json();
+        const rows = document.getElementById("rows");
+        rows.replaceChildren();
+        for (const user of data.users) {
+          const row = rows.insertRow();
+          row.insertCell().textContent = user.id;
+          row.insertCell().textContent = user.name;
+        }
+        document.getElementById("empty").hidden = data.users.length !== 0;
+      } catch (error) {
+        message.textContent = "Failed to load users";
+      }
+    }
+
+    document.getElementById("add-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const input = document.getElementById("name");
+      try {
+        const response = await fetch("/api/users", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({name: input.value})
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          message.textContent = data.message || "Failed to add user";
+          return;
+        }
+        input.value = "";
+        search.value = "";
+        message.textContent = "User added";
+        await loadUsers();
+      } catch (error) {
+        message.textContent = "Failed to add user";
+      }
+    });
+
+    document.getElementById("search-form").addEventListener("submit", event => {
+      event.preventDefault();
+      loadUsers();
+    });
+    document.getElementById("clear").addEventListener("click", () => {
+      search.value = "";
+      loadUsers();
+    });
+
+    async function loadHealth() {
+      const health = document.getElementById("health");
+      try {
+        const response = await fetch("/api/health");
+        health.textContent = response.ok ? "Online" : "Offline";
+      } catch (error) {
+        health.textContent = "Offline";
+      }
+    }
+    document.getElementById("refresh-status").addEventListener("click", loadHealth);
+    if (page === "users") loadUsers();
+    if (page === "settings") loadHealth();
+  </script>
+</body>
+</html>
