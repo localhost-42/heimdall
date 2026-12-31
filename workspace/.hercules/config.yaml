@@ -1,6 +1,6 @@
 llm:
   provider: ollama
-  model: qwen3.5:2b
+  model: qwen3.5:0.8b
   base_url: http://ollama:11434/v1
   tier: floor
   request_timeout_s: 300
