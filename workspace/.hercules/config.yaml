@@ -1,9 +1,13 @@
 llm:
-  provider: ollama
-  model: qwen3.5:0.8b
-  base_url: http://ollama:11434/v1
+  provider: vllm
+  model: Qwen/Qwen3-8B-AWQ
+  base_url: "http://:/v1"
+  api_key_env: VLLM_API_KEY
   tier: floor
   request_timeout_s: 300
+  request_params:
+    chat_template_kwargs:
+      enable_thinking: false
 
 decider:
   backend: local
@@ -11,7 +15,7 @@ decider:
 egress:
   policy: local
   local_hosts:
-    - ollama
+    - ""
 
 telemetry:
   enabled: false
