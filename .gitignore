@@ -53,3 +53,7 @@ dist/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Bifrost runtime locks (credentials are already ignored by .env patterns)
+/bifrost/.init.lock
+/bifrost/.start.lock
