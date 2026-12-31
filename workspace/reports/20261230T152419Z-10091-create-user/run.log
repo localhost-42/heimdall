@@ -1,0 +1,53 @@
+Mode: pure [--mode pure] - local model qwen3.5:0.8b via ollama at http://ollama:11434/v1, tier floor decides and interprets (text only)
+  model warm-up: 1850 ms
+model reading of case part 1 of 1 (steps 1-3) failed (LLMUnavailable); trying it once more
+model reading of case part 1 of 1 (steps 1-3) failed (LLMUnavailable); its steps are read one at a time
+model step interpretation failed (StructuredOutputError); the decider reads the step
+step 1: node _verify failed
+Traceback (most recent call last):
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/backends/local_llm.py", line 326, in _ask
+    return await self._structured.complete(system=SYSTEM_PROMPT, user=user, schema=schema, images=images)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/llm/structured.py", line 158, in complete
+    raise StructuredOutputError(f"model output did not match {schema.__name__} after one repair turn: {problems}")
+testzeus_hercules.llm.structured.StructuredOutputError: model output did not match DecisionReply after one repair turn: no JSON object found (the reply was cut off at max_tokens)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/engine/step_graph.py", line 501, in guarded
+    return await node(state)
+           ^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/engine/step_graph.py", line 1945, in _verify
+    entry, uris = await (self._judge_visual(check, index) if check.kind == "visual" else self._judge_semantic(check, index))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/engine/step_graph.py", line 2043, in _judge_semantic
+    judgement = await judge(
+                ^^^^^^^^^^^^
+    ...<12 lines>...
+    )
+    ^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/engine/judge.py", line 86, in judge
+    decision = await decider.decide(request, purpose=purpose)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/engine/masking.py", line 66, in decide
+    return await self._inner.decide(self.mask(request), purpose=purpose)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/backends/local_llm.py", line 301, in decide
+    return await decide_in_chunks(one, request, max_text_bytes=self._max_text_bytes, max_options=self._max_options, max_parallel=1, engine=self.engine)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/chunking.py", line 143, in decide_in_chunks
+    return await decide(request)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/backends/local_llm.py", line 299, in one
+    return await self._decide_one(part, purpose)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/backends/local_llm.py", line 309, in _decide_one
+    reply = await self._ask(user, images, schema, purpose)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hercules/lib/python3.13/site-packages/testzeus_hercules/decide/backends/local_llm.py", line 332, in _ask
+    raise DecisionError(f"local model gave no usable answer for {purpose!r}: {exc}") from exc
+testzeus_hercules.decide.errors.DecisionError: local model gave no usable answer for 'semantic': model output did not match DecisionReply after one repair turn: no JSON object found (the reply was cut off at max_tokens)
+  error      step 1/3  Open "/users"  290.1s
+Local model calls: 7, 396.4 s total, mean 56630 ms, slowest 74498 ms, 8564 tokens in / 5701 out, cost $0 (local)
+Plan (model): 5 plan steps; 0 criteria (0 author, 0 inferred): 0 held, 0 not met, 0 not run; 0 amendment(s); lint 0 error(s), 3 warning(s); planning 600.3 s (plan.json)

@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "case_id": "api-health",
+ "case_hash": "ec1ca7cd28e6adea9ffbba6f0c9f78aa77d0f528037e6ca1b2eed2b3d0999bf5",
+ "prompt_version": "case-9",
+ "model": "qwen3.5:0.8b",
+ "created_at": "2026-12-30T15:23:12+00:00",
+ "source": "model",
+ "source_steps": [
+  {
+   "number": 1,
+   "action": "Check backend health",
+   "expected": null,
+   "kind": "api",
+   "payload": true
+  }
+ ],
+ "steps": [
+  {
+   "id": "1.1",
+   "step": 1,
+   "item": "action",
+   "read": "service",
+   "kind": "api",
+   "text": "api step: Check backend health",
+   "target": null,
+   "value": null,
+   "url": null,
+   "role": null,
+   "expected": null,
+   "needs": [],
+   "complete": null,
+   "risk": {
+    "flags": [],
+    "reason": null
+   },
+   "criteria": []
+  }
+ ],
+ "order": [],
+ "coverage": {
+  "checked": false,
+  "engine": null,
+  "steps": 0,
+  "gaps": [],
+  "repaired": [],
+  "calls": 0,
+  "cost_usd": null,
+  "note": "nothing to audit (no step read before the run)"
+ },
+ "lint": [],
+ "review": {
+  "state": "generated",
+  "by": null,
+  "at": null,
+  "note": null
+ },
+ "timing": {
+  "reading_ms": 0,
+  "coverage_ms": 0,
+  "lint_ms": 0,
+  "total_ms": 0,
+  "model_calls": 0,
+  "decider_calls": 0,
+  "cost_usd": null,
+  "cached": false
+ },
+ "amendments": [],
+ "results": []
+}
