@@ -1,0 +1,20 @@
+{
+  "id": "api-health",
+  "title": "Backend health endpoint",
+  "environment": {"base_url": "http://qa-demo:8080"},
+  "steps": [
+    {
+      "action": "Check backend health",
+      "api": {
+        "method": "GET",
+        "path": "/api/health",
+        "expect": {
+          "status": 200,
+          "json_path": [
+            {"path": "$.status", "value": "ok"}
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "search-case",
+  "title": "Search should be case insensitive",
+  "environment": {"base_url": "http://qa-demo:8080"},
+  "steps": [
+    {"action": "Open \"/users\"", "expected": "The text \"Alice\" is visible"},
+    {"action": "Fill \"alice\" in \"Search users\""},
+    {"action": "Click the \"Search\" button", "expected": "The text \"Alice\" is visible"}
+  ]
+}

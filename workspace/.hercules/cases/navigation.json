@@ -1,0 +1,16 @@
+{
+  "id": "navigation",
+  "title": "Navigate between demo pages",
+  "environment": {
+    "base_url": "http://qa-demo:8080",
+    "browser": "chromium",
+    "viewport": "1280x800"
+  },
+  "steps": [
+    {"action": "Open \"/\"", "expected": "The text \"Welcome to HEIMDALL Demo.\" is visible"},
+    {"action": "Click \"Manage users\"", "expected": "The heading \"Users\" is visible and \"Alice\" is visible"},
+    {"action": "Click the \"Settings\" link", "expected": "The heading \"Settings\" is visible"},
+    {"action": "Click \"Refresh status\"", "expected": "The text \"Online\" is visible"},
+    {"action": "Click the \"Home\" link", "expected": "The text \"Welcome to HEIMDALL Demo.\" is visible"}
+  ]
+}
