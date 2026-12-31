@@ -1,10 +1,20 @@
 {
   "id": "create-user",
-  "title": "Create a user with a valid name",
-  "environment": {"base_url": "http://qa-demo:8080"},
+  "title": "Create a new user successfully",
+  "environment": {
+    "base_url": "http://qa-demo:8080"
+  },
   "steps": [
-    {"action": "Open \"/users\"", "expected": "The text \"Alice\" is visible"},
-    {"action": "Fill \"Charlie\" in \"Name\""},
-    {"action": "Click \"Add user\"", "expected": "The text \"User added\" is visible and the table contains \"Charlie\""}
+    {
+      "action": "Open \"/users\""
+    },
+    {
+      "action": "Fill \"Charlie\" in \"Name\"",
+      "expected": "The Name input contains \"Charlie\""
+    },
+    {
+      "action": "Click the \"Add user\" button",
+      "expected": "The text \"User added\" is visible, the users table contains \"Charlie\", and the Name input is empty"
+    }
   ]
 }

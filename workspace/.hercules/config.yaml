@@ -1,7 +1,7 @@
 llm:
   provider: vllm
-  model: Qwen/Qwen3-8B-AWQ
-  base_url: "http://:/v1"
+  model: "Qwen/Qwen3-8B-AWQ"
+  base_url: "http://192.168.1.144:4142/v1"
   api_key_env: VLLM_API_KEY
   tier: floor
   request_timeout_s: 300
@@ -15,7 +15,7 @@ decider:
 egress:
   policy: local
   local_hosts:
-    - "${GPU_HOST}"
+    - "192.168.1.144"
 
 telemetry:
   enabled: false

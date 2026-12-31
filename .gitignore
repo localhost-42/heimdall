@@ -1,2 +1,55 @@
-/workspace/.hercules/runs/
+# Environment configuration and secrets
 .env
+.env.*
+!.env.example
+**/secrets/
+*.pem
+*.key
+
+# Hercules runtime data
+/workspace/.hercules/*
+!/workspace/.hercules/cases/
+
+# Only public demo test cases
+/workspace/.hercules/cases/*
+!/workspace/.hercules/cases/navigation.json
+!/workspace/.hercules/cases/create-user.json
+!/workspace/.hercules/cases/smoke-minimal.json
+!/workspace/.hercules/cases/api-health.json
+!/workspace/.hercules/cases/empty-name.json
+!/workspace/.hercules/cases/search-case.json
+
+# Reports and generated tests
+/workspace/reports/
+/workspace/tests/
+/workspace/opencode.json
+/workspace/AGENTS.md
+
+# Docker archives and local models
+/images/
+/models/
+/artifacts/
+*.tar
+*.tar.gz
+*.safetensors
+*.gguf
+
+# Logs and databases
+*.log
+*.db
+*.db-shm
+*.db-wal
+
+# Development dependencies
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+dist/
+.idea/
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
