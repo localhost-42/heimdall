@@ -15,7 +15,7 @@ decider:
 egress:
   policy: local
   local_hosts:
-    - ""
+    - "${GPU_HOST}"
 
 telemetry:
   enabled: false
