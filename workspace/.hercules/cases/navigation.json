@@ -7,10 +7,29 @@
     "viewport": "1280x800"
   },
   "steps": [
-    {"action": "Open \"/\"", "expected": "The text \"Welcome to HEIMDALL Demo.\" is visible"},
-    {"action": "Click \"Manage users\"", "expected": "The heading \"Users\" is visible and \"Alice\" is visible"},
-    {"action": "Click the \"Settings\" link", "expected": "The heading \"Settings\" is visible"},
-    {"action": "Click \"Refresh status\"", "expected": "The text \"Online\" is visible"},
-    {"action": "Click the \"Home\" link", "expected": "The text \"Welcome to HEIMDALL Demo.\" is visible"}
+    {
+      "action": "Open \"/\"",
+      "expected": "I should see \"Welcome to HEIMDALL Demo.\""
+    },
+    {
+      "action": "Click the \"Manage users\" link",
+      "expected": "The URL should contain \"/users\""
+    },
+    {
+      "action": "verify",
+      "expected": "I should see \"Alice\""
+    },
+    {
+      "action": "Click the \"Settings\" link",
+      "expected": "The URL should contain \"/settings\""
+    },
+    {
+      "action": "Click the \"Refresh status\" button",
+      "expected": "I should see \"Online\""
+    },
+    {
+      "action": "Click the \"Home\" link",
+      "expected": "I should see \"Welcome to HEIMDALL Demo.\""
+    }
   ]
 }
