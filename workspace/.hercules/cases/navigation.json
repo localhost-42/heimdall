@@ -1,0 +1,35 @@
+{
+  "id": "navigation",
+  "title": "Navigate between demo pages",
+  "environment": {
+    "base_url": "http://qa-demo:8080",
+    "browser": "chromium",
+    "viewport": "1280x800"
+  },
+  "steps": [
+    {
+      "action": "Open \"/\"",
+      "expected": "I should see \"Welcome to HEIMDALL Demo.\""
+    },
+    {
+      "action": "Click the \"Manage users\" link",
+      "expected": "The URL should contain \"/users\""
+    },
+    {
+      "action": "verify",
+      "expected": "I should see \"Alice\""
+    },
+    {
+      "action": "Click the \"Settings\" link",
+      "expected": "The URL should contain \"/settings\""
+    },
+    {
+      "action": "Click the \"Refresh status\" button",
+      "expected": "I should see \"Online\""
+    },
+    {
+      "action": "Click the \"Home\" link",
+      "expected": "I should see \"Welcome to HEIMDALL Demo.\""
+    }
+  ]
+}

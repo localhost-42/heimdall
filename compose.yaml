@@ -1,0 +1,43 @@
+name: heimdall
+
+services:
+  hercules:
+    image: testzeus/hercules:2.3.1
+    working_dir: /work
+    shm_size: 1gb
+
+    environment:
+      - HERCULES_TELEMETRY=0
+      - MODEL_API_KEY
+      - HERCULES_DAEMON_ALLOWED_HOSTS=${HERCULES_DAEMON_ALLOWED_HOSTS:-localhost,127.0.0.1}
+
+    ports:
+      - "${HEIMDALL_BIND:-127.0.0.1}:${HEIMDALL_PORT:-7373}:7373"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      - ./workspace:/work
+      - hercules-home:/home/hercules/.hercules
+
+    restart: unless-stopped
+
+  qa-demo:
+    image: python:3.13-slim
+    profiles:
+      - demo
+
+    working_dir: /app
+    command: ["python", "-u", "server.py"]
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      - ./demo:/app:ro
+
+    restart: unless-stopped
+
+volumes:
+  hercules-home:

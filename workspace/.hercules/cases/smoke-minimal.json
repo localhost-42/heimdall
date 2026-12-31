@@ -1,0 +1,15 @@
+{
+  "id": "smoke-minimal",
+  "title": "Minimal homepage smoke test",
+  "environment": {
+    "base_url": "http://qa-demo:8080",
+    "browser": "chromium",
+    "viewport": "1280x800"
+  },
+  "steps": [
+    {
+      "action": "Open \"/\"",
+      "expected": "The text \"Welcome to HEIMDALL Demo.\" is visible"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "run_id": "r_20261230_152423_93743e",
+  "status": "error",
+  "case_id": "create-user",
+  "verdict_source": "none",
+  "steps": [
+    {
+      "index": 1,
+      "action": "Open \"/users\"",
+      "status": "error",
+      "expected": "The text \"Alice\" is visible",
+      "actual": "DecisionError: local model gave no usable answer for 'semantic': model output did not match DecisionReply after one repair turn: no JSON object found (the reply was cut off at max_tokens)",
+      "duration_ms": 290063,
+      "decisions": 0,
+      "evidence": [
+        "hercules://runs/r_20261230_152423_93743e/steps/1/plain.jpg",
+        "hercules://runs/r_20261230_152423_93743e/steps/1/som.jpg",
+        "hercules://runs/r_20261230_152423_93743e/steps/1/observation.txt"
+      ],
+      "sequence": null,
+      "notes": []
+    },
+    {
+      "index": 2,
+      "action": "Fill \"Charlie\" in \"Name\"",
+      "status": "skipped",
+      "expected": null,
+      "actual": null,
+      "duration_ms": 0,
+      "decisions": 0,
+      "evidence": [],
+      "sequence": null,
+      "notes": []
+    },
+    {
+      "index": 3,
+      "action": "Click \"Add user\"",
+      "status": "skipped",
+      "expected": "The text \"User added\" is visible and the table contains \"Charlie\"",
+      "actual": null,
+      "duration_ms": 0,
+      "decisions": 0,
+      "evidence": [],
+      "sequence": null,
+      "notes": []
+    }
+  ],
+  "assertions": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "unverified": 0
+  },
+  "failure": {
+    "category": "case_mismatch",
+    "confidence": 1.0,
+    "signals": [
+      "classified by local-llm"
+    ],
+    "summary": "step 1 error (Open \"/users\"); expected: The text \"Alice\" is visible; actual: DecisionError: local model gave no usable answer for 'semantic': model output did not match DecisionReply after one repair turn: no JSON object found (the reply was cut off at max_tokens)"
+  },
+  "hints": [
+    "plan lint (warning) step 1: step 1 was not read before the run (the model gave no reading for it); it is read on the page when it runs, without a plan - rephrase the step, or check the model server with `hercules doctor`",
+    "plan lint (warning) step 2: step 2 was not read before the run (the model gave no reading for it); it is read on the page when it runs, without a plan - rephrase the step, or check the model server with `hercules doctor`",
+    "plan lint (warning) step 3: step 3 was not read before the run (the model gave no reading for it); it is read on the page when it runs, without a plan - rephrase the step, or check the model server with `hercules doctor`"
+  ],
+  "evidence": {
+    "junit": "junit.xml",
+    "report_md": null,
+    "trace": null,
+    "video": "video/page@997f7c1958c54b9e7e317c0cb8c69e6e.webm",
+    "network": "network.jsonl",
+    "console": null,
+    "bundle": null
+  },
+  "engines": {
+    "llm": "qwen3.5:0.8b",
+    "decider": "local-llm",
+    "egress": "local",
+    "mode": "pure",
+    "decider_model": "qwen3.5:0.8b",
+    "jev_calls": 0,
+    "clef_calls": 0,
+    "fallbacks": 0,
+    "llm_cache_hits": 0,
+    "hosted_llm_calls": 0
+  },
+  "cost": {
+    "tokens_in": 8564,
+    "tokens_out": 5701,
+    "usd": null,
+    "decision_tokens_est": null
+  },
+  "duration_s": 999.449,
+  "ui_url": null,
+  "quality": null,
+  "security": null,
+  "automation": {
+    "version": 1,
+    "case_id": "create-user",
+    "title": "Create a user with a valid name",
+    "base_url": "http://qa-demo:8080",
+    "viewport": null,
+    "device": null,
+    "browser_name": null,
+    "browser_options": null,
+    "app": null,
+    "appium": null,
+    "browser": true,
+    "data": {},
+    "steps": [
+      {
+        "index": 1,
+        "action": "Open \"/users\"",
+        "status": "error",
+        "kind": "browser",
+        "actions": [
+          {
+            "kind": "navigate",
+            "target": null,
+            "value": null,
+            "url": "/users",
+            "files": null,
+            "saved_as": null,
+            "key": null,
+            "seconds": null,
+            "text": null,
+            "select_by": null,
+            "option": null,
+            "option_role": null,
+            "option_exact": true,
+            "typed": false,
+            "navigated_to": null,
+            "navigated_from": null,
+            "faithful": true,
+            "note": null
+          }
+        ],
+        "checks": [],
+        "api": null,
+        "sql": null,
+        "sql_dialect": null,
+        "quality": null,
+        "security": null,
+        "device": null,
+        "payload_source": null,
+        "faithful": true,
+        "notes": []
+      }
+    ]
+  },
+  "plan": {
+    "steps": 5,
+    "criteria": 0,
+    "author": 0,
+    "inferred": 0,
+    "passed": 0,
+    "failed": 0,
+    "unverified": 0,
+    "not_run": 0,
+    "recoveries": 0,
+    "amendments": 0,
+    "lint_errors": 0,
+    "lint_warnings": 3,
+    "coverage_gaps": 0,
+    "strict": false,
+    "source": "model",
+    "review": "generated",
+    "planning_ms": 600349,
+    "file": "plan.json"
+  }
+}

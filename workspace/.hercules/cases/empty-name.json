@@ -1,0 +1,9 @@
+{
+  "id": "empty-name",
+  "title": "Reject an empty user name",
+  "environment": {"base_url": "http://qa-demo:8080"},
+  "steps": [
+    {"action": "Open \"/users\"", "expected": "The text \"Alice\" is visible"},
+    {"action": "Click \"Add user\" while the Name input is empty", "expected": "The text \"Name is required\" is visible"}
+  ]
+}

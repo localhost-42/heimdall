@@ -1,0 +1,10 @@
+{
+  "offered": [
+    "cases/Pre-Seeded/create-a-booking-and-verify-the-booking-details.feature",
+    "cases/Pre-Seeded/fill-all-fields-in-roboform-test-form.feature",
+    "cases/Pre-Seeded/fill-minimum-fields-in-roboform-test-form.feature",
+    "cases/Pre-Seeded/generate-an-authentication-token-using-valid-credentials.feature",
+    "envs/pre-seeded-restful-booker.json",
+    "envs/pre-seeded-roboform.json"
+  ]
+}
