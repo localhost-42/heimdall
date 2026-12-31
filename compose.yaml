@@ -7,11 +7,15 @@ services:
     shm_size: 1gb
 
     environment:
-      HERCULES_TELEMETRY: "0"
-      VLLM_API_KEY: "${VLLM_API_KEY}"
+      - HERCULES_TELEMETRY=0
+      - MODEL_API_KEY
+      - HERCULES_DAEMON_ALLOWED_HOSTS=${HERCULES_DAEMON_ALLOWED_HOSTS:-localhost,127.0.0.1}
 
     ports:
-      - "127.0.0.1:7373:7373"
+      - "${HEIMDALL_BIND:-127.0.0.1}:${HEIMDALL_PORT:-7373}:7373"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
     volumes:
       - ./workspace:/work
@@ -21,6 +25,9 @@ services:
 
   qa-demo:
     image: python:3.13-slim
+    profiles:
+      - demo
+
     working_dir: /app
     command: ["python", "-u", "server.py"]
 
@@ -34,4 +41,3 @@ services:
 
 volumes:
   hercules-home:
-    name: heimdall-hercules-home
