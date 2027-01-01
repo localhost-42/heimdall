@@ -6,16 +6,6 @@
 
 **v0.3.0** · Self-Hosted Edition · Built by **Yoav Segev**
 
-```text
-              _   _ _____ ___ __  __ ____    _    _     _
-   .-----.   | | | | ____|_ _|  \/  |  _ \  / \  | |   | |
-  /  /-\  \  | |_| |  _|  | || |\/| | | | |/ _ \ | |   | |
- |  < O >  | |  _  | |___ | || |  | | |_| / ___ \| |___| |___
-  \  \-/  /  |_| |_|_____|___|_|  |_|____/_/   \_\_____|_____|
-   '-----'
-                     Built by Yoav Segev
-```
-
 **Local AI · Browser automation · REST API testing · Exploratory QA · Evidence and reporting**
 
 [Quick start](#quick-start) · [Configuration](#configuration) · [Web interface](#web-interface) · [CLI](#command-line-interface) · [Offline deployment](#offline-deployment)
