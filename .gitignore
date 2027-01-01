@@ -22,8 +22,6 @@
 # Reports and generated tests
 /workspace/reports/
 /workspace/tests/
-/workspace/opencode.json
-/workspace/AGENTS.md
 
 # Docker archives and local models
 /images/
