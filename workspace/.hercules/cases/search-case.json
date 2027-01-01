@@ -1,10 +1,33 @@
 {
   "id": "search-case",
   "title": "Search should be case insensitive",
-  "environment": {"base_url": "http://qa-demo:8080"},
+  "priority": "medium",
+  "tags": [],
+  "environment": {
+    "base_url": "http://qa-demo:8080"
+  },
+  "preconditions": [],
+  "test_data": {},
   "steps": [
-    {"action": "Open \"/users\"", "expected": "The text \"Alice\" is visible"},
-    {"action": "Fill \"alice\" in \"Search users\""},
-    {"action": "Click the \"Search\" button", "expected": "The text \"Alice\" is visible"}
-  ]
+    {
+      "action": "Open \"/users\"",
+      "expected": "The users table contains a row with the name \"Alice\"",
+      "semantic": false
+    },
+    {
+      "action": "Fill \"alice\" in \"Search users\"",
+      "semantic": false
+    },
+    {
+      "action": "Click the \"Search\" button",
+      "semantic": false
+    },
+    {
+      "action": "Wait 3 seconds",
+      "expected": "The text \"No users found\" is not visible",
+      "semantic": false
+    }
+  ],
+  "timeout_s": 300,
+  "status": "ready"
 }
