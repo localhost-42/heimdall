@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 START_TIME=$SECONDS
 WARNINGS=0
 
