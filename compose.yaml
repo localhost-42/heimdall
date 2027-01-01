@@ -1,43 +1,124 @@
 name: heimdall
 
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   hercules:
     image: testzeus/hercules:2.3.1
     working_dir: /work
     shm_size: 1gb
-
+    env_file:
+      - ./bifrost/.env
     environment:
       - HERCULES_TELEMETRY=0
       - MODEL_API_KEY
       - HERCULES_DAEMON_ALLOWED_HOSTS=${HERCULES_DAEMON_ALLOWED_HOSTS:-localhost,127.0.0.1}
-
-    ports:
-      - "${HEIMDALL_BIND:-127.0.0.1}:${HEIMDALL_PORT:-7373}:7373"
-
+      # Bind-mounted config changes must trigger a planned recreation.
+      - HEIMDALL_CONFIG_REVISION=${HEIMDALL_CONFIG_REVISION:-manual}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
     volumes:
       - ./workspace:/work
       - hercules-home:/home/hercules/.hercules
-
+    expose:
+      - "7373"
+    networks:
+      - default
+      - bifrost-net
     restart: unless-stopped
+    stop_grace_period: 45s
+    logging: *rotated-logs
+
+  bifrost-auth:
+    image: heimdall/bifrost-auth:1.0.0
+    build:
+      context: ./bifrost
+      dockerfile: Dockerfile
+    env_file:
+      - ./bifrost/.env
+    expose:
+      - "8081"
+    networks:
+      - bifrost-net
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: "1.0"
+    pids_limit: 64
+    init: true
+    depends_on:
+      hercules:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "/app/bootstrap.py", "health"]
+      interval: 20s
+      timeout: 12s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *rotated-logs
+
+  bifrost:
+    image: nginx:1.28-alpine
+    entrypoint: ["nginx"]
+    command: ["-g", "daemon off;"]
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: "1.0"
+    pids_limit: 128
+    ports:
+      - "${HEIMDALL_BIND:-127.0.0.1}:${HEIMDALL_PORT:-7000}:8080"
+    volumes:
+      - ./bifrost/nginx.conf:/etc/nginx/nginx.conf:ro
+    environment:
+      - HEIMDALL_BIFROST_REVISION=${HEIMDALL_BIFROST_REVISION:-manual}
+    networks:
+      - bifrost-net
+    depends_on:
+      hercules:
+        condition: service_healthy
+      bifrost-auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 10 -O - http://127.0.0.1:8080/_bifrost/ready | grep -qx ready"]
+      interval: 20s
+      timeout: 12s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *rotated-logs
 
   qa-demo:
     image: python:3.13-slim
     profiles:
       - demo
-
     working_dir: /app
     command: ["python", "-u", "server.py"]
-
     ports:
       - "127.0.0.1:8080:8080"
-
     volumes:
       - ./demo:/app:ro
-
     restart: unless-stopped
+    logging: *rotated-logs
 
 volumes:
   hercules-home:
+
+networks:
+  bifrost-net:
+    internal: false

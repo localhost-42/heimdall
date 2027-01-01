@@ -1,3 +1,0 @@
-Mode: pure [--mode pure] - local model qwen3.5:0.8b via ollama at http://ollama:11434/v1, tier floor decides and interprets (text only)
-  model warm-up: 339 ms
-

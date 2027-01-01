@@ -1,5 +1,0 @@
-Mode: pure [--mode pure] - local model qwen3.5:0.8b via ollama at http://ollama:11434/v1, tier floor decides and interprets (text only)
-  model warm-up: 65640 ms
-  passed     step 1/1  Check backend health  0.2s
-Local model calls: 0
-Plan (model): 1 plan steps; 0 criteria (0 author, 0 inferred): 0 held, 0 not met, 0 not run; 0 amendment(s); lint clean; planning 0.0 s (plan.json)

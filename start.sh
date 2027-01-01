@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 START_TIME=$SECONDS
 WARNINGS=0
 
@@ -68,21 +68,32 @@ BANNER
 }
 
 usage() {
-    printf 'Usage: %s [--demo] [--help]\n' "$0"
+    printf 'Usage: %s [--demo] [--offline] [--rebuild-bifrost] [--recreate] [--help]\n' "$0"
+    printf '  --offline          Use already loaded images only.\n'
+    printf '  --rebuild-bifrost  Rebuild the Auth image from repository source (requires dependencies).\n'
+    printf '  --recreate         Apply changes/recreate during maintenance; can interrupt active tests.\n'
 }
 
 DEMO_ENABLED=false
+OFFLINE=false
+REBUILD_BIFROST=false
+RECREATE=false
 COMPOSE=(docker compose)
-if (( $# > 1 )); then
-    usage
-    exit 2
+while (( $# )); do
+    case "$1" in
+        --demo) DEMO_ENABLED=true ;;
+        --offline) OFFLINE=true ;;
+        --rebuild-bifrost) REBUILD_BIFROST=true ;;
+        --recreate) RECREATE=true ;;
+        --help|-h) banner; usage; exit 0 ;;
+        *) usage; fail "Unknown option." 2 ;;
+    esac
+    shift
+done
+if [[ "$OFFLINE" == true && "$REBUILD_BIFROST" == true ]]; then
+    fail "--offline and --rebuild-bifrost cannot be combined."
 fi
-case "${1:-}" in
-    --demo) DEMO_ENABLED=true; COMPOSE+=(--profile demo) ;;
-    --help|-h) banner; usage; exit 0 ;;
-    '') ;;
-    *) usage; fail "Unknown option." 2 ;;
-esac
+if [[ "$DEMO_ENABLED" == true ]]; then COMPOSE+=(--profile demo); fi
 banner
 
 # 01 - Prerequisites
@@ -97,10 +108,16 @@ command -v python3 >/dev/null 2>&1 || fail "Python 3 is not installed."
 ok "Python 3 is available"
 # The selected CLI options require a Compose release that implements --wait.
 compose_help="$(docker compose up --help)" || fail "Unable to read Docker Compose options."
-for option in --wait --wait-timeout --pull --force-recreate; do
+for option in --wait --wait-timeout --pull --force-recreate --no-recreate --no-build; do
     [[ "$compose_help" == *"$option"* ]] || fail "Compose does not support $option; update Docker Compose V2."
 done
 ok "Required Docker Compose options are available"
+command -v flock >/dev/null 2>&1 || fail "flock is required (Ubuntu util-linux)."
+[[ -d bifrost ]] || fail "Bifrost directory is missing."
+# Serialize concurrent start.sh processes; never delete this lock file.
+exec 9>bifrost/.start.lock
+flock -n 9 || fail "Another HEIMDALL startup is already in progress."
+
 
 # 02 - Environment (literal dotenv values, not executable Bash)
 section "[02/07] ENVIRONMENT CONFIGURATION"
@@ -215,7 +232,7 @@ if [[ -z "$LLM_REQUEST_PARAMS" ]]; then
 fi
 export EGRESS_POLICY="${EGRESS_POLICY:-local}"
 export HEIMDALL_BIND="${HEIMDALL_BIND:-127.0.0.1}"
-export HEIMDALL_PORT="${HEIMDALL_PORT:-7373}"
+export HEIMDALL_PORT="${HEIMDALL_PORT:-7000}"
 export HERCULES_DAEMON_ALLOWED_HOSTS="${HERCULES_DAEMON_ALLOWED_HOSTS:-localhost,127.0.0.1}"
 
 for name in LLM_PROVIDER LLM_BASE_URL LLM_MODEL; do
@@ -338,15 +355,20 @@ fi
 ok "Workspace directories are available to the host user"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 DOCTOR_LOG="workspace/reports/startup-${STAMP}-doctor.log"
+BIFROST_LOG="workspace/reports/startup-${STAMP}-bifrost.json"
 (umask 077; : > "$DOCTOR_LOG") || fail "Unable to create Doctor report."
 chmod 600 "$DOCTOR_LOG"
+(umask 077; : > "$BIFROST_LOG") || fail "Unable to create Bifrost report."
+chmod 600 "$BIFROST_LOG"
 
 # 04 - Configuration
 section "[04/07] HERCULES CONFIGURATION"
-if ! python3 - <<'PY'
+CONFIG_STAGE="$(mktemp workspace/.hercules/.config-stage.XXXXXX)" || fail "Unable to stage configuration."
+trap 'rm -f -- "$CONFIG_STAGE"' EXIT
+if ! python3 - "$CONFIG_STAGE" <<'PY'
 import json
 import os
-import tempfile
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -370,21 +392,16 @@ config = {
 }
 if e["LLM_AUTH"] == "required":
     config["llm"]["api_key_env"] = "MODEL_API_KEY"
-path = Path("workspace/.hercules/config.yaml")
-tmp = None
-try:
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        json.dump(config, f, indent=2)
-        f.write("\n")
-    with tmp.open(encoding="utf-8") as f:
-        if json.load(f) != config:
-            raise ValueError("generated configuration verification failed")
-    tmp.chmod(0o644)
-    tmp.replace(path)
-finally:
-    if tmp is not None:
-        tmp.unlink(missing_ok=True)
+path = Path(sys.argv[1])
+with path.open("w", encoding="utf-8") as f:
+    json.dump(config, f, indent=2)
+    f.write("\n")
+    f.flush()
+    os.fsync(f.fileno())
+with path.open(encoding="utf-8") as f:
+    if json.load(f) != config:
+        raise ValueError("generated configuration verification failed")
+path.chmod(0o644)
 PY
 then
     fail "Hercules configuration generation failed."
@@ -394,28 +411,102 @@ info "Strict mode is OFF by default; enable it per test run."
 
 # 05 - Deployment
 section "[05/07] CONTAINER DEPLOYMENT"
+for file in app.py bootstrap.py nginx.conf Dockerfile requirements.txt; do
+    [[ -f "bifrost/$file" ]] || fail "Bifrost file missing: $file"
+done
+python3 bifrost/bootstrap.py init || fail "Bifrost service credential initialization failed."
+ok "Bifrost service credential verified (value not printed)"
+HEIMDALL_CONFIG_REVISION="$(sha256sum "$CONFIG_STAGE" | cut -d' ' -f1)" || fail "Unable to hash staged config."
+export HEIMDALL_CONFIG_REVISION
+HEIMDALL_BIFROST_REVISION="$(sha256sum bifrost/nginx.conf | cut -d' ' -f1)" || fail "Unable to hash Bifrost config."
+export HEIMDALL_BIFROST_REVISION
 "${COMPOSE[@]}" config --quiet || fail "Invalid Docker Compose configuration."
 ok "Docker Compose configuration is valid"
-info "Starting containers; existing selected services will be recreated."
+
+# A normal start is deliberately non-destructive. Compare Compose config hashes
+# before replacing the live config or rebuilding any container. The actual
+# --no-recreate flag is an additional safeguard for unchanged deployments.
+if [[ "$RECREATE" != true ]]; then
+    services=(hercules bifrost-auth bifrost)
+    if [[ "$DEMO_ENABLED" == true ]]; then services+=(qa-demo); fi
+    desired_hashes="$("${COMPOSE[@]}" config --hash "*")" || fail "Unable to obtain Compose service hashes."
+    for service in "${services[@]}"; do
+        expected="$(awk -v name="$service" '$1==name {print $2}' <<< "$desired_hashes")"
+        [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || fail "Cannot verify configuration for $service; update Compose V2 or use --recreate in a maintenance window."
+        existing="$("${COMPOSE[@]}" ps --all -q "$service")" || fail "Unable to inspect existing $service service."
+        if [[ -n "$existing" ]]; then
+            [[ "$existing" != *$'\n'* ]] || fail "Unexpected multiple $service containers."
+            current="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$existing")" || fail "Unable to read existing service configuration."
+            if [[ "$current" != "$expected" ]]; then
+                fail "Configuration changed for $service. No containers were recreated; run ./start.sh --recreate during a maintenance window."
+            fi
+            if [[ "$service" == bifrost-auth && "$REBUILD_BIFROST" == true ]]; then
+                fail "An Auth container already exists; use --rebuild-bifrost --recreate during a maintenance window."
+            fi
+        fi
+    done
+    ok "Existing services match the requested configuration; no forced recreation"
+fi
+
+# Build only when the versioned custom image is absent or explicitly requested.
+if [[ "$REBUILD_BIFROST" == true ]] || ! docker image inspect heimdall/bifrost-auth:1.0.0 >/dev/null 2>&1; then
+    [[ "$OFFLINE" != true ]] || fail "Bifrost Auth image is missing. Import the offline image archive."
+    info "Building the versioned Bifrost Auth image..."
+    "${COMPOSE[@]}" build bifrost-auth || fail "Bifrost Auth build failed."
+fi
+docker image inspect heimdall/bifrost-auth:1.0.0 >/dev/null 2>&1 || fail "Bifrost Auth image is unavailable."
+ok "Bifrost Auth image is available"
+
+# Only now publish the staged configuration; leave unchanged files untouched.
+if [[ ! -f workspace/.hercules/config.yaml ]] || ! cmp -s "$CONFIG_STAGE" workspace/.hercules/config.yaml; then
+    mv -f -- "$CONFIG_STAGE" workspace/.hercules/config.yaml || fail "Unable to publish Hercules config."
+fi
+pull_policy=missing
+if [[ "$OFFLINE" == true ]]; then pull_policy=never; fi
+up_args=(-d --pull "$pull_policy" --no-build --wait --wait-timeout 180)
+if [[ "$RECREATE" == true ]]; then
+    warn "Maintenance restart explicitly selected; active runs may be interrupted."
+    up_args+=(--force-recreate)
+else
+    info "Starting services without recreating existing containers."
+    up_args+=(--no-recreate)
+fi
 show_container_logs() {
-    "${COMPOSE[@]}" logs --tail 30 "$1" || true
+    # Native logs may include short-lived login URLs on errors. Do not dump them
+    # into startup output; the operator can inspect them locally when needed.
+    info "Inspect locally: docker compose logs --tail 30 $1"
 }
-if ! "${COMPOSE[@]}" up -d --pull missing --force-recreate --wait --wait-timeout 120; then
+if ! "${COMPOSE[@]}" up "${up_args[@]}"; then
+    show_container_logs bifrost-auth
+    show_container_logs bifrost
     show_container_logs hercules
     fail "Container deployment failed."
 fi
 check_container() {
-    local service="$1" container_id status
+    local service="$1" container_id status health
     container_id="$("${COMPOSE[@]}" ps -q "$service")" || fail "Unable to find $service."
     [[ -n "$container_id" && "$container_id" != *$'\n'* ]] || fail "Expected one running $service container."
     status="$(docker inspect --format '{{.State.Status}}' "$container_id")" || fail "Unable to inspect $service."
     if [[ "$status" != running ]]; then
-        show_container_logs "$service"
+        if [[ "$service" != hercules ]]; then show_container_logs "$service"; fi
         fail "$service container state is $status."
     fi
-    ok "$service container is running"
+    health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container_id")" || fail "Unable to inspect $service health."
+    case "$health" in
+        healthy) ok "$service container is running and healthy" ;;
+        none)
+            [[ "$service" == qa-demo ]] || fail "$service has no healthcheck."
+            ok "$service container is running (HTTP check follows)" ;;
+        *) fail "$service health status is $health." ;;
+    esac
 }
 check_container hercules
+check_container bifrost-auth
+check_container bifrost
+if ! "${COMPOSE[@]}" exec -T bifrost nginx -t; then
+    fail "Nginx configuration validation failed."
+fi
+ok "Nginx configuration verified inside the running container"
 if [[ "$DEMO_ENABLED" == true ]]; then
     check_container qa-demo
 fi
@@ -483,89 +574,21 @@ ok "Health check report saved"
 
 # 07 - Web interface
 section "[07/07] WEB INTERFACE"
-
-# Probe the published host port using the same Host header a user will use.
-# Do not follow redirects to a different service; 401 is valid before sign-in.
-probe_http() {
-    local address="$1" port="$2" host="$3" kind="$4"
-    python3 - "$address" "$port" "$host" "$kind" <<'PY'
-import http.client
-import sys
-import time
-from urllib.parse import urlsplit
-
-address, port, host, kind = sys.argv[1:]
-port = int(port)
-last = "no response"
-for attempt in range(15):
-    connection = http.client.HTTPConnection(address, port, timeout=2)
-    try:
-        connection.request("GET", "/", headers={"Host": f"{host}:{port}"})
-        response = connection.getresponse()
-        status = response.status
-        last = f"HTTP {status}"
-        if kind == "demo":
-            accepted = status == 200
-        else:
-            accepted = status == 200 or status == 401
-            if status in (301, 302, 303, 307, 308):
-                loc = urlsplit(response.getheader("Location") or "")
-                accepted = (
-                    (not loc.scheme and not loc.netloc and bool(loc.path))
-                    or (loc.scheme in ("http", "https") and loc.hostname == host
-                        and (loc.port or (443 if loc.scheme == "https" else 80)) == port)
-                )
-        if accepted:
-            print(f"{kind}: HTTP {status} via {host}:{port}")
-            raise SystemExit(0)
-        if status == 403:
-            raise SystemExit(f"{kind}: HTTP 403. Check the permitted browser host name.")
-    except (OSError, http.client.HTTPException) as exc:
-        last = type(exc).__name__
-    finally:
-        connection.close()
-    if attempt != 14:
-        time.sleep(1)
-raise SystemExit(f"{kind}: HTTP probe failed ({last})")
-PY
-}
-info "Checking the published Web UI port..."
-if ! probe_http "$PROBE_HOST" "$HEIMDALL_PORT" "$PUBLIC_HOST" ui; then
-    show_container_logs hercules
-    fail "Web UI HTTP check failed."
+info "Checking Bifrost automatic sign-in on the published port..."
+if ! python3 bifrost/bootstrap.py probe "$PROBE_HOST" "$HEIMDALL_PORT" "$PUBLIC_HOST" 2>&1 | tee "$BIFROST_LOG"; then
+    show_container_logs bifrost-auth
+    fail "Bifrost automatic sign-in failed. Check the browser host and service logs."
 fi
-ok "Web UI is responding for the configured browser host"
+ok "Bifrost issued a native session and the authenticated Web UI responded"
 if [[ "$DEMO_ENABLED" == true ]]; then
     info "Checking demo application..."
-    probe_http 127.0.0.1 8080 localhost demo || fail "Demo HTTP check failed."
+    python3 -c 'import urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8080/", timeout=5); assert r.status == 200; r.close()' \
+        || fail "Demo HTTP check failed."
     ok "Demo application is responding"
 fi
 check_container hercules
-
-info "Generating one-time UI login link..."
-if ! LOGIN_OUTPUT="$("${COMPOSE[@]}" exec -T -w /work hercules hercules ui --print 2>&1)"; then
-    fail "Unable to generate a login link (check Hercules logs)."
-fi
-# Preserve the login code but replace the internal port/host with the published
-# address. The code is not passed as a process argument or persisted in a log.
-if ! LOGIN_URL="$(printf '%s\n' "$LOGIN_OUTPUT" | python3 -c '
-import re
-import sys
-from urllib.parse import urlsplit, urlunsplit, parse_qs
-base = urlsplit(sys.argv[1])
-text = sys.stdin.read()
-for match in re.finditer(r"https?://[^\s<>\x1b]+", text):
-    u = urlsplit(match.group().rstrip(")"))
-    if u.path == "/login" and parse_qs(u.query).get("code", [""])[0]:
-        print(urlunsplit((base.scheme, base.netloc, u.path, u.query, "")))
-        break
-else:
-    raise SystemExit("No valid one-time login URL returned")
-' "$WEB_UI")"; then
-    fail "Could not validate the one-time login link."
-fi
-unset LOGIN_OUTPUT
-ok "One-time UI login link generated"
+check_container bifrost-auth
+check_container bifrost
 
 # Final summary
 echo
@@ -584,23 +607,19 @@ printf '  %-20s %s\n' "Provider:" "$LLM_PROVIDER" "Model:" "$LLM_MODEL" \
     "Endpoint:" "$LLM_BASE_URL" "Egress policy:" "$EGRESS_POLICY" \
     "Strict default:" "OFF" "Telemetry (configured):" "Disabled"
 printf '\n%sACCESS POINTS%s\n' "$CYAN" "$RESET"
-printf '  %-20s %s\n' "Web UI:" "$WEB_UI"
+printf '  %-20s %s\n' "Web UI:" "$WEB_UI" "Bifrost:" "Automatic sign-in (trusted network only)"
 if [[ "$DEMO_ENABLED" == true ]]; then
     printf '  %-20s %s\n' "Demo application:" "http://localhost:8080 (server only)"
 fi
 printf '\n%sREPORTS AND EVIDENCE%s\n' "$CYAN" "$RESET"
 printf '  %-20s %s\n' "Reports:" "workspace/reports/" \
     "Evidence:" "workspace/.hercules/runs/" "Exploration:" "workspace/.hercules/explore/" \
-    "Doctor report:" "$DOCTOR_LOG"
-printf '\n%sONE-TIME LOGIN LINK%s\n' "$CYAN" "$RESET"
-printf '  %s\n' "$LOGIN_URL"
-printf '  Expires after 5 minutes; use a new link for each sign-in.\n'
+    "Doctor report:" "$DOCTOR_LOG" "Bifrost report:" "$BIFROST_LOG"
 printf '\n%sUSEFUL COMMANDS%s\n' "$CYAN" "$RESET"
 printf '  %-20s %s\n' "Stop:" "./stop.sh" \
     "Run a test:" "./run-case.sh CASE_ID" \
     "Strict test:" "./run-case.sh CASE_ID --strict" \
-    "View logs:" "docker compose logs -f hercules" \
-    "New login link:" "docker compose exec -T hercules hercules ui --print"
+    "View logs:" "docker compose logs -f bifrost bifrost-auth hercules"
 
 # Repeat the exact same branding, including author's credit, as the last output.
 banner
